@@ -1,0 +1,24 @@
+[
+  {"version": "1.0", "createSurface": {
+    "surfaceId": "workbench",
+    "catalogId": "coops.doubledecker:deck/v1",
+    "components": [
+      {"id": "root", "component": "Split", "children": ["side", "main"]},
+      {"id": "side", "component": "Column", "children": ["heading", "blurb", "questions", "controls", "rows"], "width": 280},
+      {"id": "heading", "component": "Text", "text": "### Workbench"},
+      {"id": "blurb", "component": "Text", "variant": "caption", "text": "One terminal at a time. Pick one on the left."},
+      {"id": "questions", "component": "Column", "children": {"path": "/questions", "componentId": "questionCard"}},
+      {"id": "questionCard", "component": "Question", "question": {"@path": "id"}},
+      {"id": "controls", "component": "Row", "children": ["newButton", "shuffleButton"]},
+      {"id": "newButton", "component": "Button", "child": "newLabel", "variant": "primary", "action": {"event": {"name": "newTerminal"}}},
+      {"id": "newLabel", "component": "Text", "text": "New terminal"},
+      {"id": "shuffleButton", "component": "Button", "child": "shuffleLabel", "action": {"event": {"name": "shuffle"}}},
+      {"id": "shuffleLabel", "component": "Text", "text": "Shuffle"},
+      {"id": "rows", "component": "List", "children": {"path": "/terminals", "componentId": "row"}, "weight": 1},
+      {"id": "row", "component": "Button", "variant": "borderless", "child": "rowLabel", "action": {"event": {"name": "select", "context": {"session": {"@path": "session"}}}}},
+      {"id": "rowLabel", "component": "SessionLabel", "session": {"@path": "session"}, "highlight": {"@call": "equals", "args": {"a": {"@path": "session"}, "b": {"@path": "/selected"}}}},
+      {"id": "main", "component": "Terminal", "session": {"@path": "/selected"}, "weight": 1}
+    ],
+    "dataModel": {"title": "Workbench", "terminals": [], "selected": ""}
+  }}
+]

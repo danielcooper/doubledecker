@@ -1,0 +1,176 @@
+import AppKit
+import Foundation
+import Observation
+
+enum SidebarItem: Hashable {
+    case deck(String)
+    /// A terminal picked from "All terminals".
+    case terminal(String)
+    /// A terminal picked from "Unplaced".
+    case unplaced(String)
+    /// A question from "Waiting on you".
+    case question(String)
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    let daemon = DaemonClient()
+    let registry = TerminalRegistry()
+    let decks = DeckStore()
+    var selection: SidebarItem?
+    /// A short message shown at the bottom of the window.
+    var notice: String?
+
+    @ObservationIgnored private var started = false
+    @ObservationIgnored private var pendingEdits: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private let notifications = QuestionNotifications()
+
+    func start() {
+        guard !started else { return }
+        started = true
+        // Unit tests run inside the app; they don't need a daemon or notifications.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
+        daemon.onSessionsChanged = { [weak self] sessions in
+            self?.registry.prune(keeping: Set(sessions.map(\.id)))
+        }
+        decks.onDeckCreated = { [weak self] deck in
+            self?.connect(deck)
+        }
+        daemon.onDecksChanged = { [weak self] snapshots in
+            guard let self else { return }
+            decks.apply(snapshots)
+            if selection == nil, let first = decks.decks.first {
+                selection = .deck(first.id)
+            }
+        }
+        daemon.onQuestionsChanged = { [weak self] questions in
+            guard let self else { return }
+            NSApp.dockTile.badgeLabel = questions.isEmpty ? nil : "\(questions.count)"
+            notifications.update(questions, app: self)
+        }
+        notifications.start(app: self)
+        daemon.start()
+        #if DEBUG
+            DebugHooks.install(self)
+        #endif
+    }
+
+    /// Sends a deck's input edits (text fields, pickers…) to the daemon,
+    /// a moment after typing stops.
+    private func connect(_ deck: Deck) {
+        let id = deck.id
+        deck.surface?.onEdit = { [weak self] path, value in
+            guard let self else { return }
+            let key = "\(id)\(path)"
+            pendingEdits[key]?.cancel()
+            pendingEdits[key] = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled, let self else { return }
+                await daemon.setValue(value, at: path, in: id)
+            }
+        }
+    }
+
+    /// Sessions no deck holds. Nothing can go missing: a terminal is always
+    /// either on a deck or here, and always under "All terminals".
+    var unplaced: [SessionInfo] {
+        let placed = decks.placed
+        return daemon.sessions.filter { !placed.contains($0.id) }
+    }
+
+    var selectedDeck: Deck? {
+        if case let .deck(id) = selection { decks.deck(id) } else { nil }
+    }
+
+    func newTerminal(on deck: Deck?, cwd: String? = nil, command: JSONValue? = nil, title: String? = nil) async {
+        var commandList: [String]?
+        var commandLine: String?
+        switch command {
+        case let .string(line)?: commandLine = line
+        case let .array(parts)?: commandList = parts.map(\.displayString)
+        default: break
+        }
+        guard let session = await daemon.newSession(title: title, cwd: cwd, command: commandList, commandLine: commandLine) else {
+            notice = "Couldn't start a terminal: \(daemon.lastError ?? "the daemon didn't answer")"
+            return
+        }
+        if let deck {
+            await daemon.add(session.id, to: deck.id, select: true)
+        } else {
+            selection = .unplaced(session.id)
+        }
+    }
+
+    func answer(_ question: QuestionInfo, _ text: String) async {
+        let wasSelected = selection == .question(question.id)
+        guard await daemon.answer(question.id, with: text) else {
+            notice = "Couldn't answer: \(daemon.lastError ?? "the daemon didn't answer")"
+            return
+        }
+        if wasSelected { showNext(after: question) }
+    }
+
+    func dismiss(_ question: QuestionInfo) async {
+        let wasSelected = selection == .question(question.id)
+        await daemon.dismiss(question.id)
+        if wasSelected { showNext(after: question) }
+    }
+
+    /// After answering from the detail view: the next question, or the
+    /// asking terminal, so the flow keeps going.
+    private func showNext(after question: QuestionInfo) {
+        if let next = daemon.questions.first(where: { $0.id != question.id }) {
+            selection = .question(next.id)
+        } else if let session = question.session, daemon.session(session) != nil {
+            selection = .terminal(session)
+        }
+    }
+
+    func kill(_ sessionId: String) async {
+        await daemon.kill(sessionId)
+    }
+
+    /// Handles a deck's actions. Unknown names are reported rather than
+    /// dropped; later they'll go to the deck's skill.
+    func perform(_ event: A2Event, in deck: Deck) async {
+        guard let surface = deck.surface else { return }
+        let context = event.context
+        let session = context["session"]?.string
+        switch event.name {
+        case "newTerminal":
+            let target = context["deck"]?.string.flatMap { decks.deck($0) } ?? deck
+            await newTerminal(on: target, cwd: context["cwd"]?.string, command: context["command"], title: context["title"]?.string)
+        case "select":
+            surface.setValue(.string(session ?? ""), at: "/selected", send: false)
+            await daemon.setValue(.string(session ?? ""), at: "/selected", in: deck.id)
+        case "shuffle":
+            let list = surface.dataModel.value(at: "/terminals")?.array ?? []
+            surface.setValue(.array(list.reversed()), at: "/terminals", send: false)
+            await daemon.setValue(.array(list.reversed()), at: "/terminals", in: deck.id)
+        case "remove":
+            if let session { await daemon.remove(session, from: deck.id) }
+        case "kill":
+            if let session { await kill(session) }
+        case "set":
+            if let path = context["path"]?.string {
+                surface.setValue(context["value"], at: path, send: false)
+                await daemon.setValue(context["value"], at: path, in: deck.id)
+            }
+        case "openURL":
+            if let url = context["url"]?.string.flatMap(URL.init(string:)) {
+                NSWorkspace.shared.open(url)
+            }
+        case "copy":
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(context["text"]?.displayString ?? "", forType: .string)
+            notice = "Copied."
+        case "sendToTerminal":
+            if let session { await daemon.type(context["text"]?.displayString ?? "", into: session) }
+        case "refresh":
+            notice = "No skill is attached to “\(deck.name)” yet."
+        default:
+            notice = "“\(deck.name)” asked for “\(event.name)”, which nothing handles yet."
+        }
+    }
+}

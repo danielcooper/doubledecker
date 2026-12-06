@@ -1,0 +1,88 @@
+name: Doubledecker
+options:
+  bundleIdPrefix: coops
+  deploymentTarget:
+    macOS: "15.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+packages:
+  GhosttyKit:
+    url: https://github.com/Lakr233/libghostty-spm.git
+    from: "2.0.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: HGQW7A6TH6
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: -O
+
+targets:
+  # The command-line tool. Also runs the daemon (`ddeck daemon`) that owns
+  # every terminal, so sessions outlive the app.
+  ddeck:
+    type: tool
+    platform: macOS
+    sources:
+      - ddeck
+      - Shared
+    settings:
+      base:
+        PRODUCT_NAME: ddeck
+        PRODUCT_BUNDLE_IDENTIFIER: coops.doubledecker.ddeck
+
+  Doubledecker:
+    type: application
+    platform: macOS
+    sources:
+      - Doubledecker
+      - Shared
+    dependencies:
+      - package: GhosttyKit
+        product: GhosttyTerminal
+      - target: ddeck
+        copy:
+          destination: executables
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: coops.doubledecker
+        PRODUCT_NAME: Doubledecker
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Doubledecker
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2026 Daniel Cooper. Licensed under the GNU GPL v3."
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  DoubledeckerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - DoubledeckerTests
+    dependencies:
+      - target: Doubledecker
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: coops.doubledecker.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Doubledecker.app/Contents/MacOS/Doubledecker"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  Doubledecker:
+    build:
+      targets:
+        Doubledecker: all
+        DoubledeckerTests: [test]
+    test:
+      targets:
+        - DoubledeckerTests

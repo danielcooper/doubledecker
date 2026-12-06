@@ -1,0 +1,27 @@
+[
+  {"version": "1.0", "createSurface": {
+    "surfaceId": "spikes",
+    "catalogId": "coops.doubledecker:deck/v1",
+    "components": [
+      {"id": "root", "component": "Column", "children": ["header", "questions", "stack"]},
+      {"id": "header", "component": "Row", "children": ["heading", "spacer", "newButton", "shuffleButton"]},
+      {"id": "heading", "component": "Text", "text": "### Spikes"},
+      {"id": "spacer", "component": "Spacer"},
+      {"id": "newButton", "component": "Button", "child": "newLabel", "variant": "primary", "action": {"event": {"name": "newTerminal"}}},
+      {"id": "newLabel", "component": "Text", "text": "New spike"},
+      {"id": "shuffleButton", "component": "Button", "child": "shuffleLabel", "action": {"event": {"name": "shuffle"}}},
+      {"id": "shuffleLabel", "component": "Text", "text": "Shuffle"},
+      {"id": "questions", "component": "Column", "children": {"path": "/questions", "componentId": "questionCard"}},
+      {"id": "questionCard", "component": "Question", "question": {"@path": "id"}},
+      {"id": "stack", "component": "List", "children": {"path": "/terminals", "componentId": "cell"}, "weight": 1},
+      {"id": "cell", "component": "Card", "child": "cellBody"},
+      {"id": "cellBody", "component": "Column", "children": ["cellHeader", "cellTerminal"]},
+      {"id": "cellHeader", "component": "Row", "children": ["cellLabel", "cellRemove"]},
+      {"id": "cellLabel", "component": "SessionLabel", "session": {"@path": "session"}, "weight": 1},
+      {"id": "cellRemove", "component": "Button", "variant": "borderless", "child": "cellRemoveLabel", "action": {"event": {"name": "remove", "context": {"session": {"@path": "session"}}}}},
+      {"id": "cellRemoveLabel", "component": "Text", "variant": "caption", "text": "Unplace"},
+      {"id": "cellTerminal", "component": "Terminal", "session": {"@path": "session"}, "height": 260}
+    ],
+    "dataModel": {"title": "Spikes", "terminals": []}
+  }}
+]
