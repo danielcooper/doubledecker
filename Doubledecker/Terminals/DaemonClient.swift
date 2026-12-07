@@ -105,8 +105,8 @@ final class DaemonClient {
         await apply([message], to: deck)
     }
 
-    func add(_ session: String, to deck: String, select: Bool = false) async {
-        await send(Request(op: "deck.add", id: session, deck: deck, select: select))
+    func add(_ session: String, to deck: String, select: Bool = false, entry: JSONValue? = nil) async {
+        await send(Request(op: "deck.add", id: session, deck: deck, select: select, entry: entry))
     }
 
     func remove(_ session: String, from deck: String) async {

@@ -73,6 +73,17 @@ struct SurfaceTests {
         #expect(surface.string(.object(["@call": "@index"]), scope: "/prs/1") == "1")
     }
 
+    @Test func actionDataResolvesNestedBindings() throws {
+        let surface = try surface(#"{"prs": [{"number": 7, "title": "Fix it", "author": "Ada"}]}"#)
+        let data: JSONValue = .object([
+            "title": .object(["@path": "title"]),
+            "who": .object(["name": .object(["@path": "author"])]),
+            "fixed": "yes",
+        ])
+        let resolved = surface.resolveDeep(data, scope: "/prs/0")
+        #expect(resolved == .object(["title": "Fix it", "who": .object(["name": "Ada"]), "fixed": "yes"]))
+    }
+
     @Test func functionsFormat() throws {
         let surface = try surface(#"{"n": 3, "name": "Ada"}"#)
         let greeting: JSONValue = .object(["@call": "formatString", "args": .object(["value": "Hi ${/name}, ${/n} open"])])

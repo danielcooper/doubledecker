@@ -24,6 +24,8 @@ final class AppModel {
     var showingNewDeck = false
     /// The deck waiting for the user to confirm its deletion.
     var deckToDelete: Deck?
+    /// A terminal a deck asked to start with `ask`, waiting for the user.
+    var pendingTerminal: TerminalRequest?
 
     @ObservationIgnored private var started = false
     @ObservationIgnored private var pendingEdits: [String: Task<Void, Never>] = [:]
@@ -87,22 +89,48 @@ final class AppModel {
     }
 
     func newTerminal(on deck: Deck?, cwd: String? = nil, command: JSONValue? = nil, title: String? = nil) async {
+        await start(TerminalRequest(deckId: deck?.id, title: title, command: command, cwd: cwd))
+    }
+
+    /// Starts a terminal from a request (a deck's newTerminal action, the
+    /// toolbar, or the Start Terminal sheet).
+    func start(_ request: TerminalRequest) async {
         var commandList: [String]?
         var commandLine: String?
-        switch command {
-        case let .string(line)?: commandLine = line
+        switch request.command {
+        case let .string(line)? where !line.trimmingCharacters(in: .whitespaces).isEmpty: commandLine = line
         case let .array(parts)?: commandList = parts.map(\.displayString)
         default: break
         }
-        guard let session = await daemon.newSession(title: title, cwd: cwd, command: commandList, commandLine: commandLine) else {
+        guard let session = await daemon.newSession(title: request.title, cwd: request.cwd, command: commandList, commandLine: commandLine) else {
             notice = "Couldn't start a terminal: \(daemon.lastError ?? "the daemon didn't answer")"
             return
         }
-        if let deck {
-            await daemon.add(session.id, to: deck.id, select: true)
+        if let cwd = request.cwd { rememberFolder(cwd) }
+        if let deckId = request.deckId {
+            var entry = request.data?.object ?? [:]
+            if let key = request.key { entry["key"] = .string(key) }
+            if let title = request.title, entry["title"] == nil { entry["title"] = .string(title) }
+            await daemon.add(session.id, to: deckId, select: true, entry: entry.isEmpty ? nil : .object(entry))
         } else {
             selection = .unplaced(session.id)
         }
+    }
+
+    // MARK: Recent folders
+
+    private static let recentFoldersKey = "recentFolders"
+
+    var recentFolders: [String] {
+        UserDefaults.standard.stringArray(forKey: Self.recentFoldersKey) ?? []
+    }
+
+    private func rememberFolder(_ folder: String) {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let tidy = folder.hasPrefix(home) ? "~" + folder.dropFirst(home.count) : folder
+        var folders = recentFolders.filter { $0 != tidy }
+        folders.insert(tidy, at: 0)
+        UserDefaults.standard.set(Array(folders.prefix(8)), forKey: Self.recentFoldersKey)
     }
 
     func answer(_ question: QuestionInfo, _ text: String) async {
@@ -185,7 +213,24 @@ final class AppModel {
         switch event.name {
         case "newTerminal":
             let target = context["deck"]?.string.flatMap { decks.deck($0) } ?? deck
-            await newTerminal(on: target, cwd: context["cwd"]?.string, command: context["command"], title: context["title"]?.string)
+            let key = context["key"].map(\.displayString).flatMap { $0.isEmpty ? nil : $0 }
+            // Already a running terminal for this key? Show it instead.
+            if let key, let surface = target.surface,
+               let existing = surface.dataModel.value(at: "/terminals")?.array?
+                   .first(where: { $0["key"]?.displayString == key })?["session"]?.string,
+               daemon.session(existing)?.isRunning == true {
+                if selection != .deck(target.id) { selection = .deck(target.id) }
+                surface.setValue(.string(existing), at: "/selected", send: false)
+                await daemon.setValue(.string(existing), at: "/selected", in: target.id)
+                return
+            }
+            let request = TerminalRequest(deckId: target.id, title: context["title"]?.string, command: context["command"],
+                                          cwd: context["cwd"]?.string, key: key, data: context["data"])
+            if context["ask"]?.bool == true {
+                pendingTerminal = request
+            } else {
+                await start(request)
+            }
         case "select":
             surface.setValue(.string(session ?? ""), at: "/selected", send: false)
             await daemon.setValue(.string(session ?? ""), at: "/selected", in: deck.id)

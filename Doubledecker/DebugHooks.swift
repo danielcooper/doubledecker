@@ -44,6 +44,19 @@
                 MainActor.assumeIsolated { newDeck(spec, app) }
             })
             observers.append(center.addObserver(
+                forName: .init("coops.doubledecker.debug.event"), object: nil, queue: .main
+            ) { note in
+                // {"deck", "name", "context"}: runs a deck action as a button would.
+                let spec = note.object as? String ?? ""
+                MainActor.assumeIsolated {
+                    guard let value = try? JSONDecoder().decode(JSONValue.self, from: Data(spec.utf8)),
+                          let deck = value["deck"]?.string.flatMap({ app.decks.deck($0) }),
+                          let name = value["name"]?.string else { return }
+                    if name == "_cancelPending" { app.pendingTerminal = nil; return }
+                    Task { await app.perform(A2Event(name: name, context: value["context"]?.object ?? [:]), in: deck) }
+                }
+            })
+            observers.append(center.addObserver(
                 forName: .init("coops.doubledecker.debug.delete"), object: nil, queue: .main
             ) { note in
                 let id = note.object as? String ?? ""
@@ -153,6 +166,7 @@
                 "unplaced": app.unplaced.map(\.id),
                 "questions": app.daemon.questions.map { "\($0.id): \($0.prompt)" },
                 "dockBadge": NSApp.dockTile.badgeLabel ?? "",
+                "pendingTerminal": app.pendingTerminal.map { "\($0.title ?? "") in \($0.cwd ?? "~")" } ?? "",
                 "layout": layout.mapValues { $0 },
                 "contentHeights": contentHeights,
                 "viewportHeights": viewportHeights,

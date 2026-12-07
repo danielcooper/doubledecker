@@ -62,6 +62,18 @@ final class A2Surface {
         return value
     }
 
+    /// Like `resolve`, but also resolves bindings nested inside literal
+    /// objects and lists, e.g. an action's `data: {"title": {"@path": "title"}}`.
+    func resolveDeep(_ value: JSONValue?, scope: String) -> JSONValue? {
+        guard let value else { return nil }
+        if value["@path"] != nil || value["@call"] != nil { return resolve(value, scope: scope) }
+        switch value {
+        case let .object(object): return .object(object.mapValues { resolveDeep($0, scope: scope) ?? .null })
+        case let .array(array): return .array(array.map { resolveDeep($0, scope: scope) ?? .null })
+        default: return value
+        }
+    }
+
     func string(_ value: JSONValue?, scope: String) -> String? {
         resolve(value, scope: scope)?.displayString
     }

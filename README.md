@@ -185,7 +185,16 @@ only updates the data model.
 relativeTime, pluralize, count, equals, and/or/not, and A2UI's checks
 (required, regex, length, numeric, email), plus `@index` in templates.
 
-**Actions**: newTerminal (with cwd, command, title, deck), select, remove,
+**Terminals for items.** A deck that lists things to work on (reviews,
+tickets) gives each a button with `newTerminal`. With `key` (e.g. the PR
+number), clicking again returns to that item's terminal instead of starting
+another. With `data`, details like the PR's title, author and link are
+stored on the terminal's `/terminals` entry, so the deck can show them
+around the terminal; `/selectedTerminal` is the selected one's entry. With
+`ask`, you see the command and folder first and can change them, choosing
+from recent folders or any other.
+
+**Actions**: newTerminal (with cwd, command, title, deck, key, data, ask), select, remove,
 kill, shuffle, set, openURL, copy, sendToTerminal and refresh. Unknown names
 show a notice; later they'll go to the deck's skill.
 

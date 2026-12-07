@@ -14,7 +14,8 @@ struct DeckDocument: Codable, Sendable, Equatable {
     /// `/questions` lists the questions waiting on the user for that deck.
     /// `/skill` says how the deck's skill is doing: running, lastRunAt,
     /// nextRunAt, ok and summary.
-    static let livePaths = ["/questions", "/skill"]
+    /// `/selectedTerminal` is the /terminals entry of the session in /selected.
+    static let livePaths = ["/questions", "/skill", "/selectedTerminal"]
 
     var surfaceId: String
     var catalogId: String

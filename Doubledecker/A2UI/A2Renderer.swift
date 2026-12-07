@@ -26,7 +26,7 @@ struct A2Context {
         guard let event = action["event"], let name = event["name"]?.string else { return }
         var resolved: [String: JSONValue] = [:]
         for (key, value) in event["context"]?.object ?? [:] {
-            resolved[key] = surface.resolve(value, scope: scope)
+            resolved[key] = surface.resolveDeep(value, scope: scope)
         }
         perform(A2Event(name: name, context: resolved))
     }

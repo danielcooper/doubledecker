@@ -26,6 +26,9 @@ struct ContentView: View {
         .sheet(isPresented: $app.showingNewDeck) {
             NewDeckSheet()
         }
+        .sheet(item: $app.pendingTerminal) { request in
+            StartTerminalSheet(request: request)
+        }
         .alert(
             "Delete “\(app.deckToDelete?.name ?? "")”?",
             isPresented: Binding(get: { app.deckToDelete != nil }, set: { if !$0 { app.deckToDelete = nil } }),

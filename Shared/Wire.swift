@@ -43,6 +43,9 @@ struct Request: Codable, Sendable {
     var lines: Int?
     /// For deck.add: also make the session the deck's /selected.
     var select: Bool?
+    /// For deck.add: details stored on the session's /terminals entry, such
+    /// as which review it's for. Merged into an existing entry.
+    var entry: JSONValue?
     /// For ask: the question to post.
     var question: QuestionInfo?
     /// For ask: keep the connection open and reply when it's answered.

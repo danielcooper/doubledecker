@@ -227,7 +227,7 @@ final class Daemon: @unchecked Sendable {
             guard let session = resolve(request.id, client: client) else { return }
             let id = session.info.id
             let done: Bool = switch request.op {
-            case "deck.add": request.deck.map { decks.add(id, to: $0, select: request.select ?? false) } ?? false
+            case "deck.add": request.deck.map { decks.add(id, to: $0, select: request.select ?? false, entry: request.entry) } ?? false
             case "deck.remove": request.deck.map { decks.remove(id, from: $0) } ?? false
             default: decks.place(id, on: request.deck?.isEmpty == true ? nil : request.deck)
             }

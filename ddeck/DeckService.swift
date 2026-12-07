@@ -89,6 +89,13 @@ final class DeckService {
         for (path, value) in overlay?(id) ?? [:] {
             document?.dataModel.set(value, at: path)
         }
+        // /selectedTerminal: the /terminals entry of the selected session, so a
+        // pane showing it can show what it's for.
+        if let model = document?.dataModel {
+            let selected = model.value(at: "/selected")?.string ?? ""
+            let match = model.value(at: "/terminals")?.array?.first { $0["session"]?.string == selected }
+            document?.dataModel.set(match ?? .null, at: "/selectedTerminal")
+        }
         return DeckSnapshot(id: id, path: url(id).path, document: document, problems: entry.problems,
                             members: members, skill: skillStatus?(id))
     }
@@ -197,13 +204,21 @@ final class DeckService {
 
     // MARK: Terminals on decks
 
-    func add(_ session: String, to id: String, select: Bool) -> Bool {
+    /// Puts a session on a deck. `entry` adds details to its /terminals
+    /// entry (e.g. the review it's for); the session id always wins.
+    func add(_ session: String, to id: String, select: Bool, entry: JSONValue? = nil) -> Bool {
         update(id) { document in
             var list = document.dataModel.value(at: "/terminals")?.array ?? []
-            if !list.contains(where: { $0["session"]?.string == session }) {
-                list.append(.object(["session": .string(session)]))
-                document.dataModel.set(.array(list), at: "/terminals")
+            var fields = entry?.object ?? [:]
+            fields["session"] = .string(session)
+            if let index = list.firstIndex(where: { $0["session"]?.string == session }) {
+                var merged = list[index].object ?? [:]
+                merged.merge(fields) { _, new in new }
+                list[index] = .object(merged)
+            } else {
+                list.append(.object(fields))
             }
+            document.dataModel.set(.array(list), at: "/terminals")
             let selected = document.dataModel.value(at: "/selected")?.string ?? ""
             if select || selected.isEmpty {
                 document.dataModel.set(.string(session), at: "/selected")

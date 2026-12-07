@@ -15,6 +15,8 @@ final class SkillService {
         var exitSource: DispatchSourceProcess?
         var timeoutTimer: DispatchSourceTimer?
         var timedOut = false
+        /// The prompt was edited since the last run started.
+        var promptChanged = false
     }
 
     private var entries: [String: Entry] = [:]
@@ -103,6 +105,7 @@ final class SkillService {
             let config = SkillConfig.parse(String(decoding: data, as: UTF8.self))
             var entry = entries[deck] ?? Entry(config: config)
             let scheduleChanged = entry.config.every != config.every || entry.fileData == nil
+            if entry.fileData != nil, entry.config.prompt != config.prompt { entry.promptChanged = true }
             entry.config = config
             entry.fileData = data
             if scheduleChanged {
@@ -131,6 +134,7 @@ final class SkillService {
             let data = Data(config.markdown().utf8)
             try? data.write(to: url(deck), options: .atomic)
             var entry = entries[deck] ?? Entry(config: config)
+            if entries[deck] != nil, entry.config.prompt != config.prompt { entry.promptChanged = true }
             entry.config = config
             entry.fileData = data
             entry.nextRunAt = config.every.map { Date().addingTimeInterval(Double($0)) }
@@ -184,7 +188,11 @@ final class SkillService {
         _ = header.withCString { Darwin.write(log, $0, strlen($0)) }
 
         let shell = Daemon.loginShell()
-        let line = config.runner == "command" ? (config.command ?? "") : claudeCommandLine(deck, config)
+        // A changed prompt usually means a different deck is wanted, so ask
+        // the run to rebuild rather than keep the old layout.
+        let changed = entry.promptChanged
+        entry.promptChanged = false
+        let line = config.runner == "command" ? (config.command ?? "") : claudeCommandLine(deck, config, instructionsChanged: changed)
         var environment = ProcessInfo.processInfo.environment
         // Runs have no terminal, so they'd get a login shell's PATH, which
         // often lacks what .zshrc adds. Use the user's interactive PATH.
@@ -305,11 +313,14 @@ final class SkillService {
 
     // MARK: Claude Code
 
-    static func systemPrompt(deck: String, exists: Bool) -> String {
-        """
+    static func systemPrompt(deck: String, exists: Bool, instructionsChanged: Bool = false) -> String {
+        let state = !exists ? "The deck doesn't exist yet."
+            : instructionsChanged ? "The instructions may have changed since the deck was built: call get_deck \"\(deck)\", read_guide, and rebuild the layout with createSurface if it doesn't match them."
+            : "The deck exists: call get_deck \"\(deck)\" first and keep its layout if it still fits."
+        return """
         You are the skill behind the Doubledecker deck "\(deck)", running on a schedule with nobody watching. \
         Each run, do what the instructions ask, then update the deck with the ddeck MCP tools.
-        \(exists ? "The deck exists: call get_deck \"\(deck)\" first and keep its layout if it still fits." : "The deck doesn't exist yet.") \
+        \(state) \
         If you need to build or change the layout, call read_guide, then apply_a2ui with a createSurface \
         (surfaceId "\(deck)"). If the layout is fine, only send updateDataModel messages with fresh values. \
         Put a short "updated" time or summary on the deck if it helps. \
@@ -319,7 +330,7 @@ final class SkillService {
         """
     }
 
-    private func claudeCommandLine(_ deck: String, _ config: SkillConfig) -> String {
+    private func claudeCommandLine(_ deck: String, _ config: SkillConfig, instructionsChanged: Bool) -> String {
         let server: JSONValue = .object(["mcpServers": .object([
             "ddeck": .object(["command": .string(executable), "args": .array(["mcp"])]),
         ])])
@@ -334,7 +345,7 @@ final class SkillService {
         default: break
         }
         arguments += ["--allowedTools", "mcp__ddeck"] + config.tools
-        arguments += ["--append-system-prompt", Self.systemPrompt(deck: deck, exists: deckExists?(deck) ?? false)]
+        arguments += ["--append-system-prompt", Self.systemPrompt(deck: deck, exists: deckExists?(deck) ?? false, instructionsChanged: instructionsChanged)]
         arguments += ["--", config.prompt]
         return arguments.map(Daemon.shellQuote).joined(separator: " ")
     }

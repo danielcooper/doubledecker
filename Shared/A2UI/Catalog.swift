@@ -376,11 +376,14 @@ enum Catalog {
     ]
 
     static let actions: [Action] = [
-        Action(name: "newTerminal", doc: "Starts a terminal and puts it on this deck (or `deck`).", context: [
+        Action(name: "newTerminal", doc: "Starts a terminal and puts it on this deck (or `deck`), and selects it.", context: [
             prop("cwd", .dynamicString, "Working directory. Default home."),
             prop("command", .dynamicAny, "A command line, or a list of arguments. Default a login shell."),
             prop("title", .dynamicString, "Title."),
             prop("deck", .dynamicString, "Deck to put it on. Default this one."),
+            prop("key", .dynamicString, "Identifies what it's for (e.g. a PR number). If this deck already has a running terminal with this key, that one is selected instead of starting another."),
+            prop("data", .json, "Details stored on its /terminals entry, e.g. {\"title\": …, \"author\": …, \"url\": …}, for decorating it. Values can be bindings."),
+            prop("ask", .dynamicBool, "Show the user the command and folder first, so they can change them."),
         ]),
         Action(name: "select", doc: "Sets /selected, e.g. to choose which terminal a pane shows.", context: [
             prop("session", .dynamicString, required: true, "Session id."),

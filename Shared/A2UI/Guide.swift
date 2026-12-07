@@ -67,6 +67,43 @@ enum Guide {
 
     Write `title` at the top of the data model to name the deck: `"dataModel": {"title": "Reviews"}`.
 
+    ## Terminals for items (reviews, tickets, incidents)
+
+    When a deck lists things the user works on one at a time, give each item
+    a button that opens its terminal with `newTerminal`, and say what it's for:
+
+    - `key`: the item's id (a PR number). Clicking again returns to that
+      terminal instead of starting another.
+    - `data`: details stored on its `/terminals` entry, such as
+      `{"title": …, "author": …, "url": …}`. Values can be bindings to the item.
+    - `ask: true`: the user sees the command and folder first and can change
+      them, for example to pick which checkout to review in.
+
+    Then decorate terminals with their entry's details. `/selectedTerminal`
+    is the entry for `/selected`, so a pane can label the terminal it shows:
+
+    ```json
+    {"id": "root", "component": "Split", "children": ["items", "pane"]},
+    {"id": "items", "component": "List", "children": {"path": "/prs", "componentId": "card"}, "width": 380},
+    {"id": "card", "component": "Card", "child": "cardBody"},
+    {"id": "cardBody", "component": "Column", "children": ["cardTitle", "cardMeta", "review"]},
+    {"id": "cardTitle", "component": "Text", "text": {"@path": "title"}},
+    {"id": "cardMeta", "component": "Text", "variant": "caption", "text": {"@call": "formatString", "args": {"value": "${author} · +${additions} −${deletions}"}}},
+    {"id": "review", "component": "Button", "child": "reviewLabel", "action": {"event": {"name": "newTerminal", "context": {
+      "key": {"@path": "number"}, "title": {"@path": "title"}, "cwd": "~/code/app", "ask": true,
+      "command": {"@call": "formatString", "args": {"value": "claude '/review ${number}'"}},
+      "data": {"title": {"@path": "title"}, "author": {"@path": "author"}, "url": {"@path": "url"}}}}}},
+    {"id": "reviewLabel", "component": "Text", "text": "Review"},
+    {"id": "pane", "component": "Column", "children": ["paneTitle", "paneLink", "term"]},
+    {"id": "paneTitle", "component": "Text", "text": {"@call": "formatString", "args": {"value": "### ${/selectedTerminal/title}"}}},
+    {"id": "paneLink", "component": "Link", "text": "Open on GitHub", "url": {"@path": "/selectedTerminal/url"}},
+    {"id": "term", "component": "Terminal", "session": {"@path": "/selected"}, "weight": 1}
+    ```
+
+    Or show every open terminal with its details: a List over /terminals whose
+    template is a Card holding the entry's title and a Terminal with a
+    `height`. Don't list terminals without saying what they're for.
+
     ## Questions
 
     Agents ask the user things with the MCP tool `ask_user` (or `ddeck ask` in
