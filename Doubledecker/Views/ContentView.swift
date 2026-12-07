@@ -181,7 +181,7 @@ struct DeckView: View {
         .navigationTitle(deck.name)
         .toolbar {
             ToolbarItem {
-                SkillToolbarItem(deck: deck, editing: $editingSkill)
+                SkillToolbarItem(deck: deck)
             }
             ToolbarItem {
                 Button {

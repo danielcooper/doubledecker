@@ -255,6 +255,7 @@ enum MCPServer {
                  "cwd": string("Working directory for runs."),
                  "tools": .object(["type": "array", "items": .object(["type": "string"]),
                                    "description": "Tools runs may use without asking, e.g. Bash(gh:*) or mcp__slack. ddeck's tools are always allowed."]),
+                 "permissions": string("auto (default: a safety check approves routine actions), tools (only the listed tools), or all (no checks; only for trusted inputs)."),
                  "run_now": .object(["type": "boolean", "description": "Run it straight away. Default true."]),
              ], required: ["deck", "prompt"]) { arguments in
             guard let deck = arguments["deck"]?.string else { return Outcome(ok: false, text: "deck is required") }
@@ -264,6 +265,9 @@ enum MCPServer {
             config.model = arguments["model"]?.string ?? "haiku"
             config.cwd = arguments["cwd"]?.string
             config.tools = arguments["tools"]?.array?.compactMap(\.string) ?? []
+            if let permissions = arguments["permissions"]?.string, ["auto", "tools", "all"].contains(permissions) {
+                config.permissions = permissions
+            }
             switch call(Request(op: "skill.set", deck: deck, skill: config)) {
             case let .failure(outcome): return outcome
             case .success:

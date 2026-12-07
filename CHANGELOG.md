@@ -22,7 +22,9 @@ First version: agent terminals that can't get lost, on decks that agents draw.
   grouped bars, points, rules, heatmaps, pies and donuts, with aggregates and layers.
 - **Skills and schedules.** Every deck has an Edit button that opens its skill: what it should
   show, how often to refresh, and whether to run Claude Code (with a model and allowed tools)
-  or a command. The daemon runs skills on their schedules, so decks stay current while the
+  or a command. Claude runs use auto mode by default, or only the tools you tick from a list of
+  Claude Code's tools, the command-line tools on your Mac and your MCP servers, or no checks at
+  all. The daemon runs skills on their schedules, so decks stay current while the
   app is closed. New Deck makes a deck from a skill and runs it straight away. Leave the
   prompt empty and the deck is only changed by agents over MCP.
 - **Questions.** Agents and scripts ask with `ask_user` or `ddeck ask` and wait for the

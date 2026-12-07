@@ -21,6 +21,7 @@ struct SkillTests {
         config.cwd = "~/code/app"
         config.tools = ["Bash(gh:*)", "mcp__slack"]
         config.timeout = 300
+        config.permissions = "all"
         #expect(SkillConfig.parse(config.markdown()) == config)
     }
 
@@ -36,6 +37,13 @@ struct SkillTests {
         #expect(config.runner == "command")
         #expect(config.command == "~/bin/deploys.sh")
         #expect(!config.isEmpty)
+        // Older files without permissions keep to their listed tools.
+        #expect(config.permissions == "tools")
+    }
+
+    @Test func newSkillsUseAutoMode() {
+        #expect(SkillConfig().permissions == "auto")
+        #expect(ClaudeCode.toolPrefix(forServer: "claude.ai Last.fm") == "mcp__claude_ai_Last_fm")
     }
 
     @Test func anEmptyPromptIsNoSkill() {

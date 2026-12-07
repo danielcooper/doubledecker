@@ -81,8 +81,16 @@ review, every 20 minutes, with Haiku". Click **Edit** on any deck (or
 - **Refresh**: every N minutes, hours or days, or only when asked.
 - **Runner**: Claude Code with a model (Haiku, Sonnet, Opus), or a command
   that prints A2UI messages (validated and applied; no model, no cost).
-- **Working folder** and **allowed tools** (e.g. `Bash(gh:*)`, `mcp__slack`).
-  Runs always have ddeck's own tools, and your Claude Code MCP servers.
+- **Working folder.**
+- **Permissions** for Claude runs:
+  - *Let Claude decide* (the default) uses Claude Code's auto mode, where a
+    safety check approves routine actions and blocks risky ones.
+  - *Only the tools I choose* allows ddeck's tools plus those you tick:
+    Claude Code's file and web tools, the command-line tools installed on
+    your Mac (gh, git, kubectl…) and your Claude Code MCP servers, or any
+    rule you type, like `Bash(gh pr list:*)`.
+  - *Allow everything* skips permission checks. Anything a run reads could
+    steer it, so keep it for skills that read sources you trust.
 
 Leave the prompt empty and the deck has no skill: it only changes when
 agents (over MCP), `ddeck apply` or its buttons change it.
@@ -101,6 +109,7 @@ them by hand:
 every: 20m
 runner: claude
 model: haiku
+permissions: tools
 cwd: ~/code/app
 tools: Bash(gh pr list:*), Bash(gh pr view:*)
 ---

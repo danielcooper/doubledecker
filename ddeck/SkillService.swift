@@ -183,7 +183,7 @@ final class SkillService {
         let shell = Daemon.loginShell()
         let line = config.runner == "command" ? (config.command ?? "") : claudeCommandLine(deck, config)
         var environment = ProcessInfo.processInfo.environment
-        if config.runner != "command", let claude = Self.claudePath() {
+        if config.runner != "command", let claude = ClaudeCode.path() {
             let folder = (claude as NSString).deletingLastPathComponent
             environment["PATH"] = folder + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
         }
@@ -299,19 +299,6 @@ final class SkillService {
 
     // MARK: Claude Code
 
-    /// Where `claude` is. A login shell doesn't always have it on its PATH
-    /// (installers often add it in .zshrc), so look in the usual places too.
-    static func claudePath() -> String? {
-        let environment = ProcessInfo.processInfo.environment
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        var candidates: [String] = []
-        if let configured = environment["DDECK_CLAUDE"], !configured.isEmpty { candidates.append(configured) }
-        candidates += (environment["PATH"] ?? "").split(separator: ":").map { "\($0)/claude" }
-        candidates += ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude",
-                       "/usr/local/bin/claude", "\(home)/.npm-global/bin/claude", "\(home)/.bun/bin/claude"]
-        return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
-    }
-
     static func systemPrompt(deck: String, exists: Bool) -> String {
         """
         You are the skill behind the Doubledecker deck "\(deck)", running on a schedule with nobody watching. \
@@ -330,11 +317,16 @@ final class SkillService {
         let server: JSONValue = .object(["mcpServers": .object([
             "ddeck": .object(["command": .string(executable), "args": .array(["mcp"])]),
         ])])
-        var arguments = [Self.claudePath() ?? "claude", "-p"]
+        var arguments = [ClaudeCode.path() ?? "claude", "-p"]
         if let model = config.model, !model.isEmpty {
             arguments += ["--model", model]
         }
         arguments += ["--mcp-config", server.compactJSON()]
+        switch config.permissions {
+        case "all": arguments += ["--permission-mode", "bypassPermissions"]
+        case "auto": arguments += ["--permission-mode", "auto"]
+        default: break
+        }
         arguments += ["--allowedTools", "mcp__ddeck"] + config.tools
         arguments += ["--append-system-prompt", Self.systemPrompt(deck: deck, exists: deckExists?(deck) ?? false)]
         arguments += ["--", config.prompt]

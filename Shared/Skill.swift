@@ -20,6 +20,11 @@ struct SkillConfig: Codable, Sendable, Equatable {
     /// Extra tools the run may use without asking, e.g. "Bash(gh:*)",
     /// "mcp__slack". ddeck's own tools are always allowed.
     var tools: [String] = []
+    /// How a Claude run handles anything not in `tools`:
+    /// "auto" lets Claude Code's auto mode decide (a safety check approves
+    /// routine actions and blocks risky ones); "tools" allows only `tools`;
+    /// "all" skips permission checks entirely.
+    var permissions: String = "auto"
     /// Seconds before a run is stopped. Default 10 minutes.
     var timeout: Int?
 
@@ -35,6 +40,8 @@ struct SkillConfig: Codable, Sendable, Equatable {
 
     static func parse(_ text: String) -> SkillConfig {
         var config = SkillConfig()
+        // Files from before permission modes allowed only their listed tools.
+        config.permissions = "tools"
         var body = text
         let lines = text.components(separatedBy: "\n")
         if lines.first?.trimmingCharacters(in: .whitespaces) == "---",
@@ -51,6 +58,7 @@ struct SkillConfig: Codable, Sendable, Equatable {
                 case "cwd": config.cwd = value.isEmpty ? nil : value
                 case "tools": config.tools = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                 case "timeout": config.timeout = parseDuration(value)
+                case "permissions": config.permissions = ["auto", "tools", "all"].contains(value) ? value : "tools"
                 default: break
                 }
             }
@@ -64,8 +72,9 @@ struct SkillConfig: Codable, Sendable, Equatable {
         var front = ["every: \(every.map(Self.formatDuration) ?? "off")", "runner: \(runner)"]
         if runner == "command" {
             front.append("command: \(command ?? "")")
-        } else if let model {
-            front.append("model: \(model)")
+        } else {
+            if let model { front.append("model: \(model)") }
+            front.append("permissions: \(permissions)")
         }
         if let cwd { front.append("cwd: \(cwd)") }
         if !tools.isEmpty { front.append("tools: \(tools.joined(separator: ", "))") }

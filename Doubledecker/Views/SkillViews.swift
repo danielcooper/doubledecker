@@ -74,12 +74,9 @@ struct SkillForm: View {
                         Text(model).tag(model)
                     }
                 }
-                TextField("Allowed tools", text: Binding(
-                    get: { config.tools.joined(separator: ", ") },
-                    set: { config.tools = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }),
-                    prompt: Text("e.g. Bash(gh:*), mcp__slack"))
-                Text("Tools a run may use without asking. ddeck's own tools are always allowed, and your Claude Code MCP servers are available.")
-                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if config.runner != "command" {
+                SkillPermissions(config: $config)
             }
             HStack {
                 TextField("Working folder", text: Binding(get: { config.cwd ?? "" }, set: { config.cwd = $0.isEmpty ? nil : $0 }),
@@ -117,7 +114,12 @@ struct SkillEditor: View {
                 SkillForm(config: $config, scheduled: $scheduled, amount: $amount, unit: $unit)
                 if let status = deck.snapshot.skill {
                     Section("Last run") {
-                        SkillStatusLine(status: status)
+                        HStack {
+                            SkillStatusLine(status: status)
+                            Spacer()
+                            Button("Show Log File") { NSWorkspace.shared.open(URL(fileURLWithPath: status.logPath)) }
+                                .buttonStyle(.link)
+                        }
                         DisclosureGroup("Log") {
                             ScrollView {
                                 Text(log.isEmpty ? "No output yet." : log)
@@ -274,44 +276,42 @@ struct SkillStatusLine: View {
     }
 }
 
-/// The deck toolbar's skill button: status at a glance, Run Now and Edit.
+/// The deck toolbar's skill status: when it last ran (or that it's
+/// running), and a click runs it now. Only shown when the deck has a skill;
+/// editing is the Edit button's job.
 struct SkillToolbarItem: View {
     let deck: Deck
-    @Binding var editing: Bool
 
     @Environment(AppModel.self) private var app
 
     var body: some View {
         if let status = deck.snapshot.skill {
-            Menu {
-                Button(status.running ? "Stop Run" : "Run Now") {
-                    Task {
-                        if status.running { await app.daemon.stopSkill(deck.id) } else { await app.daemon.runSkill(deck.id) }
-                    }
+            Button {
+                Task {
+                    if status.running { await app.daemon.stopSkill(deck.id) } else { await app.daemon.runSkill(deck.id) }
                 }
-                Button("Edit Skill…") { editing = true }
-                Divider()
-                Button("Show Log") { NSWorkspace.shared.open(URL(fileURLWithPath: status.logPath)) }
             } label: {
                 if status.running {
-                    Label("Running", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Running", systemImage: "stop.circle")
                 } else if status.lastRun?.ok == false {
                     Label("Last run failed", systemImage: "exclamationmark.triangle")
                 } else {
-                    Label(status.config.every.map { "Every \(SkillConfig.formatDuration($0))" } ?? "On demand",
-                          systemImage: "arrow.clockwise")
+                    Label("Run Now", systemImage: "arrow.clockwise")
                 }
-            } primaryAction: {
-                Task { await app.daemon.runSkill(deck.id) }
             }
-            .help(status.running ? "The skill is running" : "Run the skill now (hold for more)")
-        } else {
-            Button {
-                editing = true
-            } label: {
-                Label("Add Skill", systemImage: "wand.and.stars")
-            }
-            .help("Give this deck a skill that keeps it up to date")
+            .help(help(status))
         }
+    }
+
+    private func help(_ status: SkillStatus) -> String {
+        if status.running { return "Running. Click to stop it." }
+        var parts: [String] = []
+        if let run = status.lastRun {
+            parts.append("Ran \(A2Dates.relative(run.endedAt ?? run.startedAt))\(run.ok == false ? " and failed" : "")")
+            if let summary = run.summary { parts.append(summary) }
+        }
+        parts.append(status.config.every.map { "Runs every \(SkillConfig.formatDuration($0))." } ?? "Runs when asked.")
+        parts.append("Click to run it now.")
+        return parts.joined(separator: "\n")
     }
 }
