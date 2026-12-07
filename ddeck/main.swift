@@ -29,6 +29,9 @@ decks:
   apply <deck> <file|->       validate A2UI messages and apply them
   check [--deck d] <file|->   validate without applying
   place <session> <deck|->    move a terminal onto a deck (- unplaces it)
+  skill <deck>                show a deck's skill and how it's doing
+  run <deck>                  run a deck's skill now
+  log <deck>                  the output of its last run
   guide                       how to write decks (for agents)
   mcp                         run the MCP server on stdin/stdout
   schema                      JSON Schema for the component catalog
@@ -191,6 +194,12 @@ case "answer":
     QuestionCommands.answer(Array(arguments.dropFirst()))
 case "dismiss":
     QuestionCommands.dismiss(Array(arguments.dropFirst()))
+case "skill":
+    SkillCommands.show(Array(arguments.dropFirst()))
+case "run":
+    SkillCommands.run(Array(arguments.dropFirst()))
+case "log":
+    SkillCommands.log(Array(arguments.dropFirst()))
 case "decks":
     DeckClient.listCommand()
 case "show":

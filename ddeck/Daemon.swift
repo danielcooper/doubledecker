@@ -12,6 +12,7 @@ final class Daemon: @unchecked Sendable {
     private let executable: String
     private lazy var decks = DeckService(queue: queue)
     private let questions = QuestionService()
+    private lazy var skills = SkillService(queue: queue, directory: DDeckPaths.decksDirectory, executable: executable)
     private var activityTimer: DispatchSourceTimer?
 
     /// Output kept per session and replayed to clients when they attach.
@@ -47,13 +48,35 @@ final class Daemon: @unchecked Sendable {
         queue.sync {
             decks.onChange = { [unowned self] in broadcastDecks() }
             decks.overlay = { [unowned self] deck in
-                questions.overlay(for: deck) { [unowned self] session in decks.decks(holding: session) }
+                var live: [String: JSONValue] = [
+                    "/questions": questions.overlay(for: deck) { [unowned self] session in decks.decks(holding: session) },
+                ]
+                live["/skill"] = skills.overlay(deck)
+                return live
+            }
+            decks.skillStatus = { [unowned self] deck in skills.status(deck) }
+            skills.onChange = { [unowned self] in broadcastDecks() }
+            skills.deckExists = { [unowned self] deck in
+                // A New Deck placeholder doesn't count: the first run should replace it.
+                guard let document = decks.snapshot(deck)?.document else { return false }
+                return document.dataModel.value(at: "/placeholder") != .bool(true)
+            }
+            skills.apply = { [unowned self] deck, messages in
+                do {
+                    try decks.apply(deck, messages)
+                    return nil
+                } catch let rejection as DeckService.Rejection {
+                    return ([rejection.message] + rejection.problems.filter { $0.severity == .error }.map(\.description)).joined(separator: "\n")
+                } catch {
+                    return "\(error)"
+                }
             }
             questions.onChange = { [unowned self] in
                 broadcastQuestions()
                 broadcastDecks()
             }
             decks.start()
+            skills.start()
         }
         daemonLog("decks in \(decks.directory.path)")
 
@@ -194,6 +217,7 @@ final class Daemon: @unchecked Sendable {
 
         case "deck.delete":
             let deleted = request.deck.map { decks.delete($0) } ?? false
+            if deleted, let deck = request.deck { skills.remove(deck) }
             client.reply(deleted ? Response(ok: true) : .failure("no deck \(request.deck ?? "")"))
             client.close()
 
@@ -269,6 +293,42 @@ final class Daemon: @unchecked Sendable {
             } else {
                 client.reply(.failure("no question \(request.id ?? "")"))
             }
+            client.close()
+
+        case "skill.get":
+            client.reply(Response(ok: true, skill: request.deck.flatMap { skills.status($0) }))
+            client.close()
+
+        case "skill.set":
+            guard let deck = request.deck, DeckService.isValidId(deck) else {
+                client.reply(.failure("skill.set needs a deck id"))
+                client.close()
+                return
+            }
+            if let every = request.skill?.every, every < 60 {
+                client.reply(.failure("skills run at most once a minute"))
+                client.close()
+                return
+            }
+            skills.set(deck, request.skill)
+            client.reply(Response(ok: true, skill: skills.status(deck)))
+            client.close()
+
+        case "skill.run":
+            if let deck = request.deck, skills.run(deck, trigger: "manual") {
+                client.reply(Response(ok: true, skill: skills.status(deck)))
+            } else {
+                client.reply(.failure("\(request.deck ?? "that deck") has no skill"))
+            }
+            client.close()
+
+        case "skill.stop":
+            request.deck.map { skills.stop($0) }
+            client.reply(Response(ok: true))
+            client.close()
+
+        case "skill.log":
+            client.reply(Response(ok: true, text: request.deck.map { skills.log($0, lines: request.lines ?? 400) }))
             client.close()
 
         case "stop":

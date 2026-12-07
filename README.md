@@ -71,6 +71,51 @@ ddeck daemon ── owns every terminal (PTY + scrollback) and every deck
   `TerminalSlot`, which moves it in and out of layouts and never recreates
   it. Data updates, layout changes and full replacements don't reset a terminal.
 
+## Skills
+
+A deck can have a **skill**: instructions that Doubledecker runs on a
+schedule so the deck keeps itself up to date, like "the PRs I need to
+review, every 20 minutes, with Haiku". Click **Edit** on any deck (or
+**New Deck…**, ⌘⇧N) to write the prompt and choose:
+
+- **Refresh**: every N minutes, hours or days, or only when asked.
+- **Runner**: Claude Code with a model (Haiku, Sonnet, Opus), or a command
+  that prints A2UI messages (validated and applied; no model, no cost).
+- **Working folder** and **allowed tools** (e.g. `Bash(gh:*)`, `mcp__slack`).
+  Runs always have ddeck's own tools, and your Claude Code MCP servers.
+
+Leave the prompt empty and the deck has no skill: it only changes when
+agents (over MCP), `ddeck apply` or its buttons change it.
+
+The daemon runs skills, so decks refresh while the app is closed. A run
+reads the deck, rebuilds the layout only if it needs to (otherwise it sends
+fresh data), and fixes anything the validator rejects. The toolbar shows
+when it last ran; click to run it now. Each run's output is kept in
+`~/Library/Application Support/Doubledecker/skills/<deck>.log`.
+
+Skills are saved next to their deck as `<deck>.skill.md`, so you can edit
+them by hand:
+
+```markdown
+---
+every: 20m
+runner: claude
+model: haiku
+cwd: ~/code/app
+tools: Bash(gh pr list:*), Bash(gh pr view:*)
+---
+
+List the open PRs where I'm a requested reviewer…
+```
+
+Decks can show their skill's state through the live `/skill` path
+(`running`, `lastRunAt`, `nextRunAt`, `ok`, `summary`), and a Button with
+the `refresh` action runs it. Agents can give decks skills with the MCP
+tool `set_skill`.
+
+`claude` is found on your PATH or in the usual install places. Set
+`DDECK_CLAUDE` in the daemon's environment if yours is somewhere else.
+
 ## Questions
 
 Agents (or scripts) ask you things, and wait for the answer:
@@ -150,6 +195,7 @@ claude --mcp-config '{"mcpServers": {"ddeck": {"command": "/path/to/ddeck", "arg
 | `list_terminals`, `read_terminal {session, lines}` | sessions with deck membership, and their recent output as text |
 | `new_terminal {cwd, command, title, deck}`, `place_terminal {session, deck?}`, `rename_terminal`, `send_to_terminal` | |
 | `ask_user {prompt, options, allow_text, detail, deck, session, wait_seconds}`, `get_answer`, `list_questions` | ask the user and wait for the answer |
+| `set_skill {deck, prompt, every, model, cwd, tools, run_now}`, `get_skill`, `run_skill` | give a deck a skill that keeps it up to date |
 
 With only this server and read-only shell tools, Claude Haiku built a repo
 dashboard (stats, a bound bar chart, a table and a summary) in about 40
@@ -164,6 +210,7 @@ ddeck rename <id> <title> | tail <id> [-n lines] | send <id> <text>
 ddeck decks | show <deck> | apply <deck> <file|-> | check [--deck d] <file|->
 ddeck place <session> <deck|-> | guide | schema | mcp | daemon | stop
 ddeck ask [options] <prompt> | questions | answer <q> <text> | dismiss <q>
+ddeck skill <deck> | run <deck> | log <deck>
 ```
 
 Ids can be shortened to any unique prefix. `Ctrl-\` detaches from `attach`.
@@ -231,7 +278,8 @@ recreated, which is a bug.
 - `AgentStatus` means "output in the last 3 seconds"; real agent states
   (blocked, done) should come from Claude Code hooks.
 - If one session is shown in two places at once, only the last one shows it.
-- No skills or schedules yet: `refresh` only shows a notice.
+- A skill's next-run time isn't kept across daemon restarts: after one,
+  scheduled skills run again within about a minute.
 
 ## Licence
 

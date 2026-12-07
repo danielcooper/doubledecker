@@ -231,6 +231,59 @@ enum MCPServer {
             }
         },
 
+        Tool(name: "get_skill", description: "A deck's skill: what it fetches and shows, its schedule and runner, and how its last run went.",
+             properties: ["deck": string("Deck id.")], required: ["deck"]) { arguments in
+            switch call(Request(op: "skill.get", deck: arguments["deck"]?.string)) {
+            case let .failure(outcome): return outcome
+            case let .success(response):
+                guard let status = response.skill else { return Outcome(ok: true, text: "This deck has no skill.") }
+                return Outcome(ok: true, text: status.config.markdown() + "\n" + SkillCommands.describe(status))
+            }
+        },
+
+        Tool(name: "set_skill",
+             description: """
+             Give a deck a skill so it keeps itself up to date: Doubledecker runs Claude Code with the prompt on a \
+             schedule, and the run updates the deck with these same tools. Write the prompt as instructions for that run: \
+             what to fetch, how, and what to show. An empty prompt removes the skill.
+             """,
+             properties: [
+                 "deck": string("Deck id. It can be new; the first run will build it."),
+                 "prompt": string("Instructions for each run."),
+                 "every": string("How often, e.g. 20m, 1h, 1d. Leave out to run only when asked."),
+                 "model": string("Claude model for runs: haiku (default), sonnet or opus."),
+                 "cwd": string("Working directory for runs."),
+                 "tools": .object(["type": "array", "items": .object(["type": "string"]),
+                                   "description": "Tools runs may use without asking, e.g. Bash(gh:*) or mcp__slack. ddeck's tools are always allowed."]),
+                 "run_now": .object(["type": "boolean", "description": "Run it straight away. Default true."]),
+             ], required: ["deck", "prompt"]) { arguments in
+            guard let deck = arguments["deck"]?.string else { return Outcome(ok: false, text: "deck is required") }
+            var config = SkillConfig()
+            config.prompt = arguments["prompt"]?.string ?? ""
+            config.every = arguments["every"]?.string.flatMap(SkillConfig.parseDuration)
+            config.model = arguments["model"]?.string ?? "haiku"
+            config.cwd = arguments["cwd"]?.string
+            config.tools = arguments["tools"]?.array?.compactMap(\.string) ?? []
+            switch call(Request(op: "skill.set", deck: deck, skill: config)) {
+            case let .failure(outcome): return outcome
+            case .success:
+                if config.isEmpty { return Outcome(ok: true, text: "Removed \(deck)'s skill.") }
+                if arguments["run_now"]?.bool ?? true {
+                    _ = call(Request(op: "skill.run", deck: deck))
+                    return Outcome(ok: true, text: "Saved, and running now. Check with get_skill.")
+                }
+                return Outcome(ok: true, text: "Saved.")
+            }
+        },
+
+        Tool(name: "run_skill", description: "Run a deck's skill now.",
+             properties: ["deck": string("Deck id.")], required: ["deck"]) { arguments in
+            switch call(Request(op: "skill.run", deck: arguments["deck"]?.string)) {
+            case let .failure(outcome): return outcome
+            case .success: return Outcome(ok: true, text: "Running.")
+            }
+        },
+
         Tool(name: "list_terminals", description: "Every terminal session: id, title, directory, command, whether it's running or recently active, and which decks it's on.",
              properties: [:], required: []) { _ in
             let sessions: [SessionInfo]

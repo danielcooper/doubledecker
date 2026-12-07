@@ -19,8 +19,18 @@ struct DoubledeckerApp: App {
                     Task { await app.newTerminal(on: app.selectedDeck) }
                 }
                 .keyboardShortcut("t")
+                Button("New Deck…") {
+                    app.showingNewDeck = true
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
             }
             CommandMenu("Deck") {
+                Button("Run Skill Now") {
+                    if let deck = app.selectedDeck { Task { await app.daemon.runSkill(deck.id) } }
+                }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(app.selectedDeck?.snapshot.skill == nil)
+                Divider()
                 Button("Rebuild Deck") {
                     app.selectedDeck?.rebuild()
                 }

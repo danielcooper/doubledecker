@@ -18,8 +18,10 @@ final class DeckService {
     private let queue: DispatchQueue
     private var timer: DispatchSourceTimer?
     var onChange: (() -> Void)?
-    /// Live data added to every deck's snapshot (not saved): `/questions`.
-    var overlay: ((String) -> JSONValue)?
+    /// Live data added to every deck's snapshot (not saved), by path:
+    /// `/questions` and `/skill`.
+    var overlay: ((String) -> [String: JSONValue])?
+    var skillStatus: ((String) -> SkillStatus?)?
 
     init(queue: DispatchQueue) {
         self.queue = queue
@@ -84,10 +86,11 @@ final class DeckService {
             members = Self.rescueSessionIds(String(decoding: data, as: UTF8.self))
         }
         var document = entry.document
-        if let overlay {
-            document?.dataModel.set(overlay(id), at: "/questions")
+        for (path, value) in overlay?(id) ?? [:] {
+            document?.dataModel.set(value, at: path)
         }
-        return DeckSnapshot(id: id, path: url(id).path, document: document, problems: entry.problems, members: members)
+        return DeckSnapshot(id: id, path: url(id).path, document: document, problems: entry.problems,
+                            members: members, skill: skillStatus?(id))
     }
 
     /// Picks up files that were added, removed or edited outside the daemon.

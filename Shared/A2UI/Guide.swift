@@ -34,6 +34,9 @@ enum Guide {
       changes data only. Prefer this for refreshes: build the layout once, then
       update the data it binds to.
 
+    There's no message to delete a component: to remove some, send a fresh
+    createSurface with the whole deck.
+
     ## Components
 
     Components are a flat list. Each has an `id` and a `component` type; the
@@ -73,7 +76,20 @@ enum Guide {
     - `/questions`: questions for this deck (addressed to it, or from a
       session on it), a list of `{"id", "prompt", "session", "asker", "askedAt"}`.
 
-    Show them with a List over /questions whose template is
+    ## Skills
+
+    A deck can have a skill: instructions Doubledecker runs with Claude Code
+    on a schedule (or a command that prints A2UI messages), so the deck keeps
+    itself up to date. Set one with the MCP tool `set_skill` {deck, prompt,
+    every, model, cwd, tools}. Write the prompt as instructions for each run:
+    what to fetch, how, and what to show. Runs get these same tools.
+
+    `/skill` is live on every deck with a skill: `{"running", "every",
+    "lastRunAt", "nextRunAt", "ok", "summary"}`. Bind a RelativeTime to
+    `/skill/lastRunAt` to show when it last updated, and give a Button the
+    `refresh` action to run it now.
+
+    Show questions with a List over /questions whose template is
     `{"component": "Question", "question": {"@path": "id"}}`. Don't write
     /questions yourself; it's filled in live and never saved.
 

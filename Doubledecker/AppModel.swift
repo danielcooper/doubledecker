@@ -21,6 +21,7 @@ final class AppModel {
     var selection: SidebarItem?
     /// A short message shown at the bottom of the window.
     var notice: String?
+    var showingNewDeck = false
 
     @ObservationIgnored private var started = false
     @ObservationIgnored private var pendingEdits: [String: Task<Void, Never>] = [:]
@@ -127,6 +128,33 @@ final class AppModel {
         }
     }
 
+    /// Makes a deck from a skill: a placeholder until the first run builds it.
+    func createDeck(id: String, title: String, skill: SkillConfig) async -> Bool {
+        let placeholder: JSONValue = .object([
+            "version": "1.0",
+            "createSurface": .object([
+                "surfaceId": .string(id),
+                "components": .array([
+                    .object(["id": "root", "component": "Column", "children": .array(["heading", "status"])]),
+                    .object(["id": "heading", "component": "Text", "text": .string("## \(title)")]),
+                    .object(["id": "status", "component": "Progress", "label": "Running the skill for the first time…"]),
+                ]),
+                // Marks it as a stand-in, so the first run builds the real deck.
+                "dataModel": .object(["title": .string(title), "placeholder": true]),
+            ]),
+        ])
+        guard let response = await daemon.apply([placeholder], to: id), response.ok else {
+            notice = "Couldn't create the deck: \(daemon.lastError ?? "the daemon didn't answer")"
+            return false
+        }
+        if !skill.isEmpty {
+            await daemon.setSkill(skill, for: id)
+            await daemon.runSkill(id)
+        }
+        selection = .deck(id)
+        return true
+    }
+
     func kill(_ sessionId: String) async {
         await daemon.kill(sessionId)
     }
@@ -168,7 +196,11 @@ final class AppModel {
         case "sendToTerminal":
             if let session { await daemon.type(context["text"]?.displayString ?? "", into: session) }
         case "refresh":
-            notice = "No skill is attached to “\(deck.name)” yet."
+            if deck.snapshot.skill == nil {
+                notice = "“\(deck.name)” has no skill to run. Add one with Edit Skill."
+            } else {
+                await daemon.runSkill(deck.id)
+            }
         default:
             notice = "“\(deck.name)” asked for “\(event.name)”, which nothing handles yet."
         }

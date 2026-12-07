@@ -33,6 +33,12 @@
                 MainActor.assumeIsolated { answer(spec, app) }
             })
             observers.append(center.addObserver(
+                forName: .init("coops.doubledecker.debug.newdeck"), object: nil, queue: .main
+            ) { note in
+                let spec = note.object as? String ?? ""
+                MainActor.assumeIsolated { newDeck(spec, app) }
+            })
+            observers.append(center.addObserver(
                 forName: .init("coops.doubledecker.debug.action"), object: nil, queue: .main
             ) { note in
                 let spec = note.object as? String ?? ""
@@ -81,6 +87,18 @@
             Task { await app.answer(question, parts[1]) }
         }
 
+        /// JSON {"id", "title", "prompt", "every"}: creates a deck exactly as New Deck does.
+        static func newDeck(_ spec: String, _ app: AppModel) {
+            guard let value = try? JSONDecoder().decode(JSONValue.self, from: Data(spec.utf8)),
+                  let id = value["id"]?.string else { return }
+            var skill = SkillConfig()
+            skill.prompt = value["prompt"]?.string ?? ""
+            skill.every = value["every"]?.string.flatMap(SkillConfig.parseDuration)
+            skill.tools = value["tools"]?.array?.compactMap(\.string) ?? []
+            skill.cwd = value["cwd"]?.string
+            Task { _ = await app.createDeck(id: id, title: value["title"]?.string ?? id, skill: skill) }
+        }
+
         /// "shuffle", or "select:<session>": runs a deck action on the shown deck
         /// exactly as its button would.
         static func perform(_ spec: String, _ app: AppModel) {
@@ -112,6 +130,7 @@
                     "members": deck.members,
                     "errors": deck.errors.map(\.description),
                     "broken": deck.surface == nil,
+                    "skill": deck.snapshot.skill.map { "\($0.running ? "running" : "idle") \($0.lastRun?.ok.map { $0 ? "ok" : "failed" } ?? "-") \($0.lastRun?.summary ?? "")" } ?? "none",
                 ]
             }
             let report: [String: Any] = [

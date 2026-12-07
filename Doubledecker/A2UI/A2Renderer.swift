@@ -40,6 +40,8 @@ struct A2Node: View {
     let scope: String
 
     @Environment(AppModel.self) private var app
+    /// True when this component sits directly in a stretching Row.
+    @Environment(\.a2StretchHeight) private var stretch
 
     private var surface: A2Surface { context.surface }
 
@@ -68,10 +70,14 @@ struct A2Node: View {
             .frame(maxWidth: component["align"]?.string == "center" ? nil : .infinity,
                    alignment: Alignment(horizontal: horizontalAlignment(component["align"]), vertical: .top))
         case "Row":
-            HStack(alignment: verticalAlignment(component["align"]), spacing: 8) {
+            // A2UI's default is stretch: children share the tallest one's height.
+            let stretch = (component["align"]?.string ?? "stretch") == "stretch"
+            HStack(alignment: stretch ? .top : verticalAlignment(component["align"]), spacing: 8) {
                 children(of: component)
             }
             .environment(\.a2ParentAxis, .horizontal)
+            .environment(\.a2StretchHeight, stretch)
+            .fixedSize(horizontal: false, vertical: stretch)
         case "List":
             if component["direction"]?.string == "horizontal" {
                 ScrollView(.horizontal) {
@@ -108,7 +114,7 @@ struct A2Node: View {
         case "Card":
             GroupBox {
                 child(component["child"]?.string)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: stretch ? .infinity : nil, alignment: .topLeading)
             }
         case "Tabs":
             TabView {
@@ -166,7 +172,8 @@ struct A2Node: View {
                     icon: component["icon"]?.string)
         case "Stat":
             A2Stat(label: str(component, "label") ?? "", value: str(component, "value") ?? "",
-                   delta: str(component, "delta"), tone: str(component, "tone"), caption: str(component, "caption"))
+                   delta: str(component, "delta"), tone: str(component, "tone"), caption: str(component, "caption"),
+                   fill: stretch)
         case "Progress":
             A2Progress(value: surface.number(component["value"], scope: scope),
                        max: component["max"]?.number ?? 1, label: str(component, "label"),
@@ -182,7 +189,8 @@ struct A2Node: View {
             A2Chart(spec: component["spec"] ?? .null,
                     rows: component["data"].map { surface.list($0, scope: scope) })
         case "Notice":
-            A2Notice(title: str(component, "title"), text: str(component, "text") ?? "", tone: str(component, "tone") ?? "info")
+            A2Notice(title: str(component, "title"), text: str(component, "text") ?? "", tone: str(component, "tone") ?? "info",
+                     fill: stretch)
         case "EmptyState":
             A2EmptyState(title: str(component, "title") ?? "", text: str(component, "text"),
                          icon: component["icon"]?.string, action: component["child"]?.string.map { child($0) })
@@ -320,6 +328,7 @@ struct A2Node: View {
 private struct A2Sizing: ViewModifier {
     let component: JSONValue
     @Environment(\.a2ParentAxis) private var axis
+    @Environment(\.a2StretchHeight) private var stretchHeight
 
     func body(content: Content) -> some View {
         let width = component["width"]?.number.map { CGFloat($0) }
@@ -331,13 +340,16 @@ private struct A2Sizing: ViewModifier {
             .frame(minWidth: width.map { $0 * 0.6 }, idealWidth: width,
                    maxWidth: fills ? .infinity : width.map { $0 * 1.8 })
             .frame(minHeight: height, idealHeight: height,
-                   maxHeight: fillsHeight ? .infinity : height)
+                   maxHeight: fillsHeight || (stretchHeight && height == nil) ? .infinity : height)
+            .environment(\.a2StretchHeight, false)
     }
 }
 
 extension EnvironmentValues {
     /// The axis of the Row or Column a component sits in.
     @Entry var a2ParentAxis: Axis? = nil
+    /// Set by a stretching Row for its direct children.
+    @Entry var a2StretchHeight = false
 }
 
 struct A2Section: View {

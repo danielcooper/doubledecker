@@ -23,6 +23,9 @@ struct ContentView: View {
                 .help(app.selectedDeck.map { "New terminal on \($0.name)" } ?? "New unplaced terminal")
             }
         }
+        .sheet(isPresented: $app.showingNewDeck) {
+            NewDeckSheet()
+        }
         .overlay(alignment: .bottom) {
             if let notice = app.notice {
                 Text(notice)
@@ -74,12 +77,19 @@ struct Sidebar: View {
                 }
             }
 
-            Section("Decks") {
+            Section {
                 ForEach(app.decks.decks) { deck in
                     Label {
                         HStack {
                             Text(deck.name)
                             Spacer()
+                            if deck.snapshot.skill?.running == true {
+                                ProgressView().controlSize(.mini)
+                            } else if deck.snapshot.skill?.lastRun?.ok == false {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.caption)
+                            } else if deck.snapshot.skill != nil {
+                                Image(systemName: "arrow.clockwise").foregroundStyle(.tertiary).font(.caption)
+                            }
                             Text("\(deck.members.count)")
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
@@ -88,6 +98,18 @@ struct Sidebar: View {
                         Image(systemName: deck.surface == nil ? "exclamationmark.triangle" : deck.errors.isEmpty ? "rectangle.split.2x1" : "exclamationmark.triangle.fill")
                     }
                     .tag(SidebarItem.deck(deck.id))
+                }
+            } header: {
+                HStack {
+                    Text("Decks")
+                    Spacer()
+                    Button {
+                        app.showingNewDeck = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("New Deck")
                 }
             }
 
@@ -137,6 +159,7 @@ struct DeckView: View {
     let deck: Deck
 
     @Environment(AppModel.self) private var app
+    @State private var editingSkill = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -158,21 +181,19 @@ struct DeckView: View {
         .navigationTitle(deck.name)
         .toolbar {
             ToolbarItem {
-                Button {
-                    deck.rebuild()
-                } label: {
-                    Label("Rebuild Deck", systemImage: "arrow.clockwise")
-                }
-                .help("Rebuild this deck's views from scratch")
+                SkillToolbarItem(deck: deck, editing: $editingSkill)
             }
             ToolbarItem {
                 Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: deck.path)])
+                    editingSkill = true
                 } label: {
-                    Label("Show Deck File", systemImage: "doc.text.magnifyingglass")
+                    Label("Edit", systemImage: "pencil")
                 }
-                .help("Show this deck's file in Finder")
+                .help("Edit this deck's skill and schedule")
             }
+        }
+        .sheet(isPresented: $editingSkill) {
+            SkillEditor(deck: deck)
         }
     }
 }

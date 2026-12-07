@@ -397,6 +397,7 @@ struct A2Stat: View {
     let delta: String?
     let tone: String?
     let caption: String?
+    var fill = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -418,7 +419,7 @@ struct A2Stat: View {
             }
         }
         .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: fill ? .infinity : nil, alignment: .topLeading)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
     }
 }
@@ -482,6 +483,7 @@ struct A2Notice: View {
     let title: String?
     let text: String
     let tone: String
+    var fill = false
 
     var body: some View {
         let color = A2Tone.color(tone)
@@ -494,6 +496,7 @@ struct A2Notice: View {
             Spacer(minLength: 0)
         }
         .padding(10)
+        .frame(maxHeight: fill ? .infinity : nil, alignment: .top)
         .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.3)))
     }

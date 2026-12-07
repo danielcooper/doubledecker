@@ -12,7 +12,9 @@ struct DeckDocument: Codable, Sendable, Equatable {
 
     /// Paths the daemon fills in live on every deck and never saves:
     /// `/questions` lists the questions waiting on the user for that deck.
-    static let livePaths = ["/questions"]
+    /// `/skill` says how the deck's skill is doing: running, lastRunAt,
+    /// nextRunAt, ok and summary.
+    static let livePaths = ["/questions", "/skill"]
 
     var surfaceId: String
     var catalogId: String

@@ -49,6 +49,8 @@ struct Request: Codable, Sendable {
     var wait: Bool?
     /// For answer: the answer.
     var answer: String?
+    /// For skill.set: the new skill (nil or empty removes it).
+    var skill: SkillConfig?
 }
 
 struct Response: Codable, Sendable {
@@ -62,6 +64,7 @@ struct Response: Codable, Sendable {
     var text: String?
     var questions: [QuestionInfo]?
     var question: QuestionInfo?
+    var skill: SkillStatus?
 
     static func failure(_ message: String, problems: [Problem]? = nil) -> Response {
         Response(ok: false, error: message, problems: problems)
@@ -118,6 +121,8 @@ struct DeckSnapshot: Codable, Sendable, Equatable {
     var problems: [Problem]
     /// Sessions on the deck, even when the document couldn't be read.
     var members: [String]
+    /// The skill that refreshes the deck, if it has one.
+    var skill: SkillStatus?
 
     var title: String {
         document?.title ?? id.prefix(1).uppercased() + id.dropFirst()
