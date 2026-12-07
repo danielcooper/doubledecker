@@ -183,6 +183,9 @@ final class SkillService {
         let shell = Daemon.loginShell()
         let line = config.runner == "command" ? (config.command ?? "") : claudeCommandLine(deck, config)
         var environment = ProcessInfo.processInfo.environment
+        // Runs have no terminal, so they'd get a login shell's PATH, which
+        // often lacks what .zshrc adds. Use the user's interactive PATH.
+        if let path = UserPath.value { environment["PATH"] = path }
         if config.runner != "command", let claude = ClaudeCode.path() {
             let folder = (claude as NSString).deletingLastPathComponent
             environment["PATH"] = folder + ":" + (environment["PATH"] ?? "/usr/bin:/bin")

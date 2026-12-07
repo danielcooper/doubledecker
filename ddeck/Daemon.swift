@@ -44,6 +44,8 @@ final class Daemon: @unchecked Sendable {
         }
         daemonLog("listening on \(path) (pid \(getpid()))")
 
+        Self.learnUserPath()
+
         // Load decks before taking requests; after this, everything runs on `queue`.
         queue.sync {
             decks.onChange = { [unowned self] in broadcastDecks() }
@@ -441,19 +443,21 @@ final class Daemon: @unchecked Sendable {
 
         let shell = Self.loginShell()
         var command = request.command ?? []
-        // Commands run through a login shell so they get the user's PATH,
-        // even when the daemon was started from the app (launchd's PATH).
+        // Commands run in an interactive login shell, so they see the same
+        // PATH, aliases and functions as a command typed in the user's own
+        // terminal (installers often add to PATH only in .zshrc).
         var arguments = ["ddeck", "_exec"]
         if let line = request.commandLine, !line.trimmingCharacters(in: .whitespaces).isEmpty {
-            arguments += [shell, "-l", "-c", line]
+            arguments += [shell, "-l", "-i", "-c", line]
             command = [line]
         } else if command.isEmpty {
             arguments += ["--login", shell]
         } else {
-            arguments += [shell, "-l", "-c", command.map(Self.shellQuote).joined(separator: " ")]
+            arguments += [shell, "-l", "-i", "-c", command.map(Self.shellQuote).joined(separator: " ")]
         }
 
         var environment = ProcessInfo.processInfo.environment
+        if let path = UserPath.value { environment["PATH"] = path }
         environment["TERM"] = "xterm-256color"
         environment["COLORTERM"] = "truecolor"
         environment["TERM_PROGRAM"] = "Doubledecker"
@@ -501,6 +505,11 @@ final class Daemon: @unchecked Sendable {
         }
         unlink(DDeckPaths.socket)
         exit(0)
+    }
+
+    /// Starts finding the user's interactive PATH, for skill runs and sessions.
+    static func learnUserPath() {
+        Thread.detachNewThread { UserPath.learn(shell: loginShell()) }
     }
 
     static func loginShell() -> String {
