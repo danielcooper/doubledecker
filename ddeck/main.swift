@@ -25,6 +25,7 @@ questions:
 
 decks:
   decks                       list decks
+  delete <deck>               delete a deck (to the Trash; its terminals keep running)
   show <deck>                 print a deck
   apply <deck> <file|->       validate A2UI messages and apply them
   check [--deck d] <file|->   validate without applying
@@ -200,6 +201,10 @@ case "run":
     SkillCommands.run(Array(arguments.dropFirst()))
 case "log":
     SkillCommands.log(Array(arguments.dropFirst()))
+case "delete", "rm":
+    guard arguments.count == 2 else { fail("usage: ddeck delete <deck>") }
+    _ = request(Request(op: "deck.delete", deck: arguments[1]))
+    print("deleted \(arguments[1]) (it's in the Trash)")
 case "decks":
     DeckClient.listCommand()
 case "show":

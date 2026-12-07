@@ -142,10 +142,13 @@ final class SkillService {
         onChange?()
     }
 
+    /// The deck was deleted: stop any run and send its skill to the Trash too.
     func remove(_ deck: String) {
         stop(deck)
-        set(deck, nil)
+        DeckService.trash(url(deck))
+        if entries[deck]?.pid == nil { entries[deck] = nil }
         try? FileManager.default.removeItem(at: logURL(deck))
+        onChange?()
     }
 
     // MARK: Running

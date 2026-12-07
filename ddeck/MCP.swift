@@ -223,7 +223,7 @@ enum MCPServer {
             }
         },
 
-        Tool(name: "delete_deck", description: "Delete a deck. Its terminals keep running and show under Unplaced.",
+        Tool(name: "delete_deck", description: "Delete a deck and its skill (they go to the Trash). Its terminals keep running and show under Unplaced. Only do this when the user asks.",
              properties: ["deck": string("Deck id.")], required: ["deck"]) { arguments in
             switch call(Request(op: "deck.delete", deck: arguments["deck"]?.string)) {
             case let .failure(outcome): return outcome

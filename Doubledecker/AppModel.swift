@@ -22,6 +22,8 @@ final class AppModel {
     /// A short message shown at the bottom of the window.
     var notice: String?
     var showingNewDeck = false
+    /// The deck waiting for the user to confirm its deletion.
+    var deckToDelete: Deck?
 
     @ObservationIgnored private var started = false
     @ObservationIgnored private var pendingEdits: [String: Task<Void, Never>] = [:]
@@ -153,6 +155,21 @@ final class AppModel {
         }
         selection = .deck(id)
         return true
+    }
+
+    func delete(_ deck: Deck) async {
+        let index = decks.decks.firstIndex { $0.id == deck.id }
+        guard await daemon.deleteDeck(deck.id) else {
+            notice = "Couldn't delete “\(deck.name)”: \(daemon.lastError ?? "the daemon didn't answer")"
+            return
+        }
+        if selection == .deck(deck.id) {
+            // Show the deck that was next to it, as Finder and Mail do.
+            let rest = decks.decks.filter { $0.id != deck.id }
+            let next = index.flatMap { rest.indices.contains($0) ? rest[$0] : rest.last }
+            selection = next.map { .deck($0.id) }
+        }
+        notice = "Deleted “\(deck.name)”. Its file is in the Trash."
     }
 
     func kill(_ sessionId: String) async {

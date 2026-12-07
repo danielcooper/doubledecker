@@ -88,6 +88,20 @@ struct TerminalPreview: View {
     @State private var text = ""
 
     var body: some View {
+        // No session yet (e.g. a row whose terminal hasn't been started): take
+        // no space, rather than a big empty box.
+        if sessionId.isEmpty {
+            EmptyView()
+        } else if app.daemon.session(sessionId) == nil, app.daemon.isConnected {
+            Label("Terminal \(sessionId) has ended", systemImage: "terminal")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            preview
+        }
+    }
+
+    private var preview: some View {
         Text(text.isEmpty ? " " : text)
             .font(.system(size: 11, design: .monospaced))
             .lineLimit(lines, reservesSpace: true)

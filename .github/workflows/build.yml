@@ -4,7 +4,10 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Doc changes don't need a build (tags always build).
+    paths-ignore: ["**.md", "LICENSE"]
   pull_request:
+    paths-ignore: ["**.md", "LICENSE"]
   workflow_dispatch:
 
 permissions:
@@ -26,6 +29,13 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      # Swift packages, including libghostty's prebuilt framework.
+      - uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
       - name: Work out version
         id: version
         run: |
@@ -34,7 +44,9 @@ jobs:
             echo "build_settings=MARKETING_VERSION=$version" >> "$GITHUB_OUTPUT"
           else
             version="$(grep -E '^\s*MARKETING_VERSION:' project.yml | sed -E 's/.*"(.*)".*/\1/')-${GITHUB_SHA::7}"
-            echo "build_settings=" >> "$GITHUB_OUTPUT"
+            # Everyday builds are Apple Silicon only, which halves the compile;
+            # releases (tags) are universal.
+            echo "build_settings=ARCHS=arm64" >> "$GITHUB_OUTPUT"
           fi
           echo "name=$version" >> "$GITHUB_OUTPUT"
 

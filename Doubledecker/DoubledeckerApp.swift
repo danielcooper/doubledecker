@@ -42,6 +42,13 @@ struct DoubledeckerApp: App {
                     }
                 }
                 .disabled(app.selectedDeck == nil)
+                Divider()
+                Button("Delete Deck…") {
+                    app.deckToDelete = app.selectedDeck
+                }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(app.selectedDeck == nil)
+                Divider()
                 Button("Open Decks Folder") {
                     NSWorkspace.shared.open(DDeckPaths.decksDirectory)
                 }

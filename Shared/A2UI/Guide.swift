@@ -100,6 +100,12 @@ enum Guide {
     - Keep text short and use Badge, Stat and Table for structured data.
     - Make the root a List when the deck may be taller than the window.
     - Don't repeat a Section's title as the chart's title inside it.
+    - A deck whose root is a List, Split, Tabs or Table, or a Column with a
+      weighted child, fills the window, and its lists and tables scroll. Any
+      other deck scrolls as a whole when it's taller than the window.
+    - A few dense sections read better than one card per item.
+    - Only show a Terminal or TerminalPreview for sessions that exist (from
+      /terminals or new_terminal). A preview with an empty session shows nothing.
     - Tones: neutral, info, success, warning, danger, working.
 
     """

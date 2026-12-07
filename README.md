@@ -63,6 +63,9 @@ ddeck daemon ── owns every terminal (PTY + scrollback) and every deck
   (`$XDG_CONFIG_HOME` and `DDECK_DECKS` are respected). Hand edits are
   picked up within a second; if one is broken, the last good version stays
   on screen and the problems are shown.
+- **Deleting a deck** (right-click it in the sidebar, Deck → Delete Deck…,
+  ⌘⌫, or `ddeck delete`) moves its file and skill to the Trash, so it can be
+  undone by moving them back. Its terminals keep running, under Unplaced.
 - **Doubledecker owns data-model paths on every deck**: `/terminals`
   (`[{"session": id}]`) and `/selected`, which a fresh `createSurface`
   keeps, and `/questions`, which the daemon fills in live and never saves.
@@ -216,7 +219,7 @@ first, it called `ask_user`, got the answer and built a deck to suit in 22 secon
 ```
 ddeck ls | new [-t title] [-C dir] [-a] [-- command…] | attach <id> | kill <id>
 ddeck rename <id> <title> | tail <id> [-n lines] | send <id> <text>
-ddeck decks | show <deck> | apply <deck> <file|-> | check [--deck d] <file|->
+ddeck decks | show <deck> | apply <deck> <file|-> | check [--deck d] <file|-> | delete <deck>
 ddeck place <session> <deck|-> | guide | schema | mcp | daemon | stop
 ddeck ask [options] <prompt> | questions | answer <q> <text> | dismiss <q>
 ddeck skill <deck> | run <deck> | log <deck>
@@ -252,9 +255,10 @@ then regenerate the PNGs:
 swiftc -O Tools/MakeIcon.swift -o /tmp/makeicon && /tmp/makeicon Doubledecker/Media.xcassets/AppIcon.appiconset
 ```
 
-Every push to `main` builds an ad hoc signed, universal app on GitHub
-Actions and keeps it as an artifact. Pushing a `v*` tag also publishes it
-as a release.
+Every push to `main` builds an ad hoc signed Apple Silicon app on GitHub
+Actions and keeps it as an artifact. Pushing a `v*` tag builds a universal
+app (Apple Silicon and Intel) and publishes it as a release. Changes that
+only touch Markdown or the licence don't trigger a build.
 
 ## Debug hooks
 

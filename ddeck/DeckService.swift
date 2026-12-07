@@ -156,12 +156,25 @@ final class DeckService {
         DeckValidator.check(messages, applyingTo: id.flatMap { entries[$0]?.document }).problems
     }
 
+    /// Moves the deck's file to the Trash, so a deletion can be undone.
     func delete(_ id: String) -> Bool {
         guard entries[id] != nil else { return false }
-        try? FileManager.default.removeItem(at: url(id))
+        Self.trash(url(id))
         entries[id] = nil
         onChange?()
         return true
+    }
+
+    /// Moves a file to the Trash, or deletes it if there's no Trash to use.
+    static func trash(_ url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        var trashed: NSURL?
+        if (try? FileManager.default.trashItem(at: url, resultingItemURL: &trashed)) != nil {
+            daemonLog("moved \(url.lastPathComponent) to \(trashed?.path ?? "the Trash")")
+        } else {
+            try? FileManager.default.removeItem(at: url)
+            daemonLog("deleted \(url.lastPathComponent) (no Trash available)")
+        }
     }
 
     private func save(_ id: String, _ document: DeckDocument, problems: [Problem]) {

@@ -27,6 +27,8 @@ First version: agent terminals that can't get lost, on decks that agents draw.
   all. The daemon runs skills on their schedules, so decks stay current while the
   app is closed. New Deck makes a deck from a skill and runs it straight away. Leave the
   prompt empty and the deck is only changed by agents over MCP.
+- **Deleting decks** from the sidebar, the Deck menu (⌘⌫) or `ddeck delete`. The deck and its
+  skill go to the Trash, and its terminals keep running under Unplaced.
 - **Questions.** Agents and scripts ask with `ask_user` or `ddeck ask` and wait for the
   answer. Questions show in a "Waiting on you" list, on decks, on the Dock badge and as
   notifications you can answer from. An answer can also be typed into the asking terminal.

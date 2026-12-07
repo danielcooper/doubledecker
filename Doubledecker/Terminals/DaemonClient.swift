@@ -121,6 +121,11 @@ final class DaemonClient {
         await send(Request(op: "dismiss", id: question))
     }
 
+    @discardableResult
+    func deleteDeck(_ deck: String) async -> Bool {
+        await send(Request(op: "deck.delete", deck: deck))?.ok == true
+    }
+
     /// Saves a deck's skill; nil or an empty one removes it.
     @discardableResult
     func setSkill(_ skill: SkillConfig?, for deck: String) async -> Response? {

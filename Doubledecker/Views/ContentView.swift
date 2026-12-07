@@ -26,6 +26,18 @@ struct ContentView: View {
         .sheet(isPresented: $app.showingNewDeck) {
             NewDeckSheet()
         }
+        .alert(
+            "Delete “\(app.deckToDelete?.name ?? "")”?",
+            isPresented: Binding(get: { app.deckToDelete != nil }, set: { if !$0 { app.deckToDelete = nil } }),
+            presenting: app.deckToDelete
+        ) { deck in
+            Button("Delete", role: .destructive) {
+                Task { await app.delete(deck) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { deck in
+            Text(deleteMessage(deck))
+        }
         .overlay(alignment: .bottom) {
             if let notice = app.notice {
                 Text(notice)
@@ -40,6 +52,15 @@ struct ContentView: View {
                     }
             }
         }
+    }
+
+    private func deleteMessage(_ deck: Deck) -> String {
+        var parts = ["Its file\(deck.snapshot.skill == nil ? "" : " and skill") will go to the Trash."]
+        let count = deck.members.count
+        if count > 0 {
+            parts.append("Its \(count == 1 ? "terminal keeps" : "\(count) terminals keep") running and \(count == 1 ? "moves" : "move") to Unplaced.")
+        }
+        return parts.joined(separator: " ")
     }
 
     @ViewBuilder
@@ -98,6 +119,9 @@ struct Sidebar: View {
                         Image(systemName: deck.surface == nil ? "exclamationmark.triangle" : deck.errors.isEmpty ? "rectangle.split.2x1" : "exclamationmark.triangle.fill")
                     }
                     .tag(SidebarItem.deck(deck.id))
+                    .contextMenu {
+                        Button("Delete Deck…", role: .destructive) { app.deckToDelete = deck }
+                    }
                 }
             } header: {
                 HStack {
@@ -130,6 +154,9 @@ struct Sidebar: View {
                     row(session).tag(SidebarItem.terminal(session.id))
                 }
             }
+        }
+        .onDeleteCommand {
+            if let deck = app.selectedDeck { app.deckToDelete = deck }
         }
         .safeAreaInset(edge: .bottom) {
             if !app.daemon.isConnected {
@@ -168,12 +195,40 @@ struct DeckView: View {
                 DeckProblemsBanner(deck: deck)
             }
             if let surface = deck.surface {
-                A2Node(context: A2Context(surface: surface, perform: { event in
+                let root = A2Node(context: A2Context(surface: surface, perform: { event in
                     Task { await app.perform(event, in: deck) }
                 }), id: "root", scope: "")
                     .padding(10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .id(deck.revision)
+                    #if DEBUG
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        DebugHooks.contentHeights[deck.id] = Int(height)
+                    }
+                    #endif
+                Group {
+                    if DeckLayout.fillsWindow(surface) {
+                        // Built to fill the window; its lists, tables and tabs scroll
+                        // themselves. The GeometryReader gives it exactly the window's
+                        // size, so a deck's content can never make the window grow.
+                        GeometryReader { viewport in
+                            root.frame(width: viewport.size.width, height: viewport.size.height, alignment: .topLeading)
+                                .clipped()
+                        }
+                    } else {
+                        // A plain stack of content: the whole deck scrolls when it's taller than the window.
+                        ScrollView(.vertical) {
+                            root.frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                    }
+                }
+                #if DEBUG
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    DebugHooks.layout[deck.id, default: ""] = DeckLayout.fillsWindow(surface) ? "fill" : "scroll"
+                    DebugHooks.viewportHeights[deck.id] = Int(height)
+                }
+                #endif
+                // Each deck (and each rebuild) gets its own views and view state.
+                .id("\(deck.id)#\(deck.revision)")
             } else {
                 BrokenDeck(deck: deck)
             }

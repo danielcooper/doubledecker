@@ -9,9 +9,14 @@
     ///   coops.doubledecker.debug.dump    writes /tmp/doubledecker-debug.json
     ///   coops.doubledecker.debug.select  object "deck:<id>" or "terminal:<id>"
     ///   coops.doubledecker.debug.action  object "shuffle" or "select:<session>"
+    ///   coops.doubledecker.debug.delete  object "<deck>": deletes it as the confirmation alert does
     @MainActor
     enum DebugHooks {
         private static var observers: [NSObjectProtocol] = []
+        /// Each shown deck's content height against its window, for checking scrolling.
+        static var layout: [String: String] = [:]
+        static var contentHeights: [String: Int] = [:]
+        static var viewportHeights: [String: Int] = [:]
 
         static func install(_ app: AppModel) {
             let center = DistributedNotificationCenter.default()
@@ -37,6 +42,14 @@
             ) { note in
                 let spec = note.object as? String ?? ""
                 MainActor.assumeIsolated { newDeck(spec, app) }
+            })
+            observers.append(center.addObserver(
+                forName: .init("coops.doubledecker.debug.delete"), object: nil, queue: .main
+            ) { note in
+                let id = note.object as? String ?? ""
+                MainActor.assumeIsolated {
+                    if let deck = app.decks.deck(id) { Task { await app.delete(deck) } }
+                }
             })
             observers.append(center.addObserver(
                 forName: .init("coops.doubledecker.debug.action"), object: nil, queue: .main
@@ -140,6 +153,9 @@
                 "unplaced": app.unplaced.map(\.id),
                 "questions": app.daemon.questions.map { "\($0.id): \($0.prompt)" },
                 "dockBadge": NSApp.dockTile.badgeLabel ?? "",
+                "layout": layout.mapValues { $0 },
+                "contentHeights": contentHeights,
+                "viewportHeights": viewportHeights,
                 "decks": decks,
                 "hosts": hosts,
             ]
